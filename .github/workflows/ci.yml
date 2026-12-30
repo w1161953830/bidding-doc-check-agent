@@ -28,3 +28,77 @@ jobs:
           python -m pip check
       - name: Run offline tests
         run: python run_tests.py
+
+  backend:
+    name: FastAPI
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: python -m pip install uv==0.12.5
+      - run: uv sync --locked
+      - run: |
+          .venv/bin/ruff check .
+          .venv/bin/ruff format --check .
+          .venv/bin/python -m pytest -q
+          .venv/bin/python export_schema.py
+          git diff --exit-code -- openapi.json
+
+  frontend:
+    name: Vue
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+      - run: |
+          npm install --prefix .tools/pnpm --no-audit --no-fund pnpm@10.32.1
+          echo "$GITHUB_WORKSPACE/.tools/pnpm/node_modules/.bin" >> "$GITHUB_PATH"
+      - working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm api
+          git diff --exit-code -- src/api/schema.d.ts
+          pnpm check
+          pnpm test
+          pnpm build
+
+  browser:
+    name: Local browser smoke
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+      - run: |
+          python -m pip install uv==0.12.5
+          uv sync --directory backend --locked
+          npm install --prefix .tools/pnpm --no-audit --no-fund pnpm@10.32.1
+          echo "$GITHUB_WORKSPACE/.tools/pnpm/node_modules/.bin" >> "$GITHUB_PATH"
+      - working-directory: frontend
+        env:
+          CHROME_CHANNEL: chrome
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm e2e

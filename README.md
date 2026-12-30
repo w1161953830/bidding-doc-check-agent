@@ -4,10 +4,14 @@
 
 ## 项目导航
 
-当前可运行版本为 [Flask v1.1 原型](legacy/flask-v1.1/README.md)。阶段 0.7 已将原型、共用评测材料和文档分开。Vue 与 FastAPI 工程将在阶段 0.8 初始化。
+阶段 0.8 已初始化 Vue + FastAPI 工程。新页面仅检查本地连接。文件核对与修订请使用 [Flask v1.1 原型](legacy/flask-v1.1/README.md)。
+
+**[新工程运行指南](docs/development/阶段0.8-工程运行指南.md)** · 新版同源入口 8766，Vite 开发端口 5173，旧版端口 8765。
 
 | 目录 | 内容 |
 |---|---|
+| [frontend](frontend/) | Vue 3、TypeScript、Vite、组件与浏览器测试 |
+| [backend](backend/) | FastAPI、健康检查、OpenAPI 契约与接口测试 |
 | [legacy/flask-v1.1](legacy/flask-v1.1/) | 应用、依赖、原型专用测试和历史页面 |
 | [evaluation](evaluation/) | 两套虚构 ZIP、第一套的展开文件、生成器、逐条预期表 |
 | [docs/architecture](docs/architecture/) | [架构设计与技术选型](docs/architecture/阶段0.6-架构设计与技术选型.md) |
@@ -54,6 +58,8 @@
 
 ## 运行
 
+以下为 Flask v1.1 原型命令。新工程开发和推送还需按上方运行指南初始化本地工具链。
+
 从仓库根目录执行。以下启动命令临时禁用外部模型，即使根目录 .env 已配置密钥也只运行本地规则。
 
 ```bash
@@ -64,7 +70,7 @@ LLM_API_KEY="" .venv/bin/python legacy/flask-v1.1/app.py
 # 浏览器打开 http://127.0.0.1:8765，把 evaluation/样例文件包.zip 拖进页面
 ```
 
-## 阶段 0.5 · 持续集成
+## 持续集成
 
 - **开发时**，按 [AGENTS.md](AGENTS.md) 在改动后执行上方回归命令。保存文件或提交时不会自动执行。
 - **推送前**，[本地钩子](.githooks/pre-push) 在临时目录测试每个待推送分支或标签指向的提交，同一提交只测一次。删除引用不触发。使用本地 .venv，缺少测试入口、未发现测试或测试失败都会阻止推送。工作区尚未提交的文件不会进入测试快照。
@@ -72,7 +78,7 @@ LLM_API_KEY="" .venv/bin/python legacy/flask-v1.1/app.py
 
 新克隆需先按上文安装依赖，在确认仓库可信且没有其他钩子配置需要保留后，运行 `git config --local core.hooksPath .githooks`。该配置只作用于当前仓库。可用 `git config --get core.hooksPath` 核对。若原先未配置，可用 `git config --local --unset core.hooksPath` 恢复默认设置。
 
-推送前的测试入口仍是根目录 run_tests.py，原型依赖清单位于 legacy/flask-v1.1/requirements.txt。排查失败时先看本地输出或 GitHub 的 Offline regression 日志，再核对是否遗漏提交文件。
+推送前先执行原型 run_tests.py，再离线验证新前后端和生成契约。云端还会启动 Chrome 进行连接测试。排查失败时先看本地输出或 GitHub 的 Offline regression 日志，再核对是否遗漏提交文件。
 
 ## 路线图
 

@@ -2,3 +2,13 @@
 __pycache__/
 .env
 *.pyc
+
+.tools/
+node_modules/
+dist/
+.pytest_cache/
+.ruff_cache/
+test-results/
+playwright-report/
+.env.*
+!.env.example

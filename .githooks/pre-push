@@ -33,5 +33,7 @@ with tempfile.TemporaryDirectory(prefix="agent-pre-push-") as folder:
     result = subprocess.run([sys.executable, "run_tests.py"], cwd=source)
     if result.returncode:
         raise SystemExit("回归测试失败，已阻止推送。请修复并重新提交后再推送。")
+    if (source / "scripts/check-snapshot.sh").is_file():
+        subprocess.run(["sh", "scripts/check-snapshot.sh", str(Path.cwd())], cwd=source, check=True)
 PY
 done
