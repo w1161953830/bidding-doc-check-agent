@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>招标文件核对 Agent</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;margin:0;background:#f5f6f8;color:#1a1a1a}
+header{background:#fff;padding:16px 28px;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:20px}header p{margin:4px 0 0;color:#666;font-size:13px}
+.bar{height:8px;background:#e5e7eb;border-radius:4px;width:260px;overflow:hidden}.bar i{display:block;height:100%;background:#16a34a;width:0;transition:.3s}
+main{max-width:1280px;margin:20px auto;padding:0 20px}
+.card{background:#fff;border-radius:12px;padding:18px 20px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:16px}
+.drop{border:2px dashed #c7ccd4;border-radius:10px;padding:28px;text-align:center;color:#666}
+button{background:#2563eb;color:#fff;border:0;padding:9px 22px;border-radius:8px;font-size:14px;cursor:pointer}
+.grid{display:grid;grid-template-columns:440px 1fr;gap:16px}
+.issue{border:1px solid #fecaca;background:#fef2f2;border-radius:8px;padding:12px 14px;margin:10px 0;cursor:pointer}
+.issue.done{border-color:#bbf7d0;background:#f0fdf4;opacity:.75}
+.issue.manual{border-color:#fde68a;background:#fffbeb}
+.tag{background:#dc2626;color:#fff;font-size:12px;padding:2px 8px;border-radius:4px}
+.done .tag{background:#16a34a}.manual .tag{background:#d97706}
+.issue button{float:right;padding:5px 14px}
+.doc{white-space:pre-wrap;line-height:1.9;font-size:15px}
+.doc mark{background:#fde68a;padding:1px 3px;border-radius:3px}
+</style></head><body>
+<header><div><h1>招标文件核对 Agent</h1><p>整包拖入 → 自动分类核对 → 逐条确认修改 → 导出修改版 · 文件本地处理，不出内网</p></div>
+<div><div class="bar"><i id="prog"></i></div><p id="progtext"></p></div></header>
+<main>
+<div class="card"><div class="drop" id="drop">将整套文件或压缩包拖到这里（Word / Excel / zip）<br><br>
+<input type="file" id="picker" multiple accept=".docx,.xlsx,.zip" hidden>
+<button onclick="document.getElementById('picker').click()">选择文件</button> <span id="status"></span></div></div>
+<div class="grid" id="work" style="display:none">
+<div class="card"><h3>问题清单</h3><div id="issues"></div>
+<button onclick="recheck()" style="background:#111827">重新核对</button>
+<button onclick="location.href='/api/export/'+sid">导出修改版文件包</button>
+<p id="recheckmsg"></p></div>
+<div class="card"><h3 id="doctitle">文档预览</h3><div class="doc" id="doc">点击左侧问题查看对应文档</div></div>
+</div></main>
+<script>
+let sid=null,fixes=[],docs={},done=new Set();
+const drop=document.getElementById('drop'),picker=document.getElementById('picker');
+drop.ondragover=e=>e.preventDefault();
+drop.ondrop=e=>{e.preventDefault();upload(e.dataTransfer.files)};
+picker.onchange=()=>upload(picker.files);
+async function upload(files){
+ document.getElementById('status').textContent='核对中…';
+ const fd=new FormData();[...files].forEach(f=>fd.append('files',f));
+ const d=await (await fetch('/api/session',{method:'POST',body:fd})).json();
+ sid=d.session;fixes=d.fixes;docs=d.docs;done=new Set();
+ document.getElementById('status').textContent=`已识别 ${d.files.length} 份文件，发现 ${fixes.length} 个问题`;
+ document.getElementById('work').style.display='grid';render();
+}
+function render(){
+ document.getElementById('issues').innerHTML=fixes.map((f,i)=>`
+ <div class="issue ${done.has(i)?'done':f.fixable?'':'manual'}" onclick="show(${i})">
+ <span class="tag">${done.has(i)?'已完成':f.type}</span>
+ ${f.fixable&&!done.has(i)?`<button onclick="event.stopPropagation();applyFix(${i})">确认修改</button>`:''}
+ ${!f.fixable?'<span style="float:right;color:#d97706;font-size:13px">需人工处理</span>':''}
+ <div style="margin-top:8px">${f.desc}</div>
+ ${f.fixable?`<div style="color:#666;font-size:13px">${f.old} → ${f.new}（${f.level=='auto'?'格式类':'金额/内容类，需确认'}）</div>`:''}
+ </div>`).join('');
+ const total=fixes.filter(f=>f.fixable).length;
+ document.getElementById('prog').style.width=(total?done.size/total*100:0)+'%';
+ document.getElementById('progtext').textContent=`已修改 ${done.size} / ${total} 条可自动修改`;
+}
+function show(i){
+ const f=fixes[i];document.getElementById('doctitle').textContent=f.file;
+ let t=(docs[f.file]||'').replace(/</g,'&lt;');
+ if(f.old&&!done.has(i))t=t.split(f.old).join(`<mark>${f.old}</mark>`);
+ document.getElementById('doc').innerHTML=t;
+}
+async function applyFix(i){
+ const d=await (await fetch('/api/fix',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({session:sid,fix:fixes[i]})})).json();
+ if(d.applied>0){done.add(i);docs[fixes[i].file]=d.doc;render();show(i);}
+ else alert('未定位到原文，请人工处理');
+}
+async function recheck(){
+ const d=await (await fetch('/api/recheck',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({session:sid})})).json();
+ document.getElementById('recheckmsg').textContent=
+  `重新核对：剩余 ${d.fixes.length} 个问题（其中需人工处理 ${d.fixes.filter(f=>!f.fixable).length} 个）`;
+}
+</script></body></html>

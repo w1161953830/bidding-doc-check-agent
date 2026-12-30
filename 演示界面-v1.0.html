@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>招标文件核对 Agent</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;margin:0;background:#f5f6f8;color:#1a1a1a}
+header{background:#fff;padding:20px 32px;border-bottom:1px solid #e5e7eb}
+header h1{margin:0;font-size:22px}header p{margin:6px 0 0;color:#666;font-size:14px}
+main{max-width:960px;margin:24px auto;padding:0 20px}
+.card{background:#fff;border-radius:12px;padding:20px 24px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.drop{border:2px dashed #c7ccd4;border-radius:10px;padding:32px;text-align:center;color:#666}
+.drop.over{border-color:#2563eb;background:#eff6ff}
+button{background:#2563eb;color:#fff;border:0;padding:10px 28px;border-radius:8px;font-size:15px;cursor:pointer}
+.stats{display:flex;gap:16px}.stat{flex:1;text-align:center;background:#f8fafc;border-radius:10px;padding:16px}
+.stat b{font-size:28px;display:block}.stat span{color:#666;font-size:13px}
+.issue{border-left:4px solid #dc2626;background:#fef2f2;padding:12px 16px;border-radius:6px;margin:10px 0}
+.issue .tag{background:#dc2626;color:#fff;font-size:12px;padding:2px 8px;border-radius:4px;margin-right:8px}
+.issue .file{color:#666;font-size:13px}
+.clean{border-left:4px solid #16a34a;background:#f0fdf4;padding:12px 16px;border-radius:6px;margin:6px 0}
+table{width:100%;border-collapse:collapse}td,th{padding:8px 10px;border-bottom:1px solid #eee;text-align:left;font-size:14px}
+</style></head><body>
+<header><h1>招标文件核对 Agent</h1><p>整包拖入采购文件，自动分类并交叉核对，输出问题清单 · 文件本地处理，不出内网</p></header>
+<main>
+<div class="card"><div class="drop" id="drop">将整套文件或压缩包拖到这里（Word / Excel / zip）<br><br>
+<input type="file" id="picker" multiple accept=".docx,.xlsx,.zip" hidden>
+<button onclick="document.getElementById('picker').click()">选择文件</button>
+<p id="status"></p></div></div>
+<div id="result"></div>
+</main>
+<script>
+const drop=document.getElementById('drop'),picker=document.getElementById('picker');
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');upload(e.dataTransfer.files)};
+picker.onchange=()=>upload(picker.files);
+async function upload(files){
+ if(!files.length)return;
+ document.getElementById('status').textContent='核对中…';
+ const fd=new FormData();[...files].forEach(f=>fd.append('files',f));
+ const r=await fetch('/api/check',{method:'POST',body:fd});const d=await r.json();
+ document.getElementById('status').textContent='';
+ document.getElementById('result').innerHTML=`
+ <div class="card"><div class="stats">
+ <div class="stat"><b>${d.files.length}</b><span>核对文件</span></div>
+ <div class="stat"><b>${d.issues.length}</b><span>发现问题</span></div>
+ <div class="stat"><b>${d.clean.length}</b><span>可直接发送</span></div></div></div>
+ <div class="card"><h3>自动分类清单</h3><table><tr><th>文件</th><th>识别类型</th><th>问题数</th></tr>
+ ${d.files.map(f=>`<tr><td>${f.name}</td><td>${f.category}</td><td>${f.issues}</td></tr>`).join('')}</table>
+ ${d.ignored.length?`<p style="color:#666">已忽略非文档文件：${d.ignored.join('、')}</p>`:''}</div>
+ <div class="card"><h3>问题清单</h3>
+ ${d.issues.map(i=>`<div class="issue"><span class="tag">${i.type}</span><span class="file">${i.file}</span><div>${i.desc}</div></div>`).join('')||'<p>未发现问题 🎉</p>'}
+ ${d.clean.map(n=>`<div class="clean">✅ 可直接发送：${n}</div>`).join('')}</div>`;
+}
+</script></body></html>

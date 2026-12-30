@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>招标文件核对 Agent v0.3</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;margin:0;background:#f5f6f8;color:#1a1a1a}
+header{background:#fff;padding:16px 28px;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:20px}header p{margin:4px 0 0;color:#666;font-size:13px}
+.bar{height:8px;background:#e5e7eb;border-radius:4px;width:260px;overflow:hidden}
+.bar i{display:block;height:100%;background:#16a34a;width:0;transition:.3s}
+main{display:grid;grid-template-columns:420px 1fr;gap:16px;max-width:1280px;margin:20px auto;padding:0 20px}
+.card{background:#fff;border-radius:12px;padding:18px 20px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.issue{border:1px solid #fecaca;background:#fef2f2;border-radius:8px;padding:12px 14px;margin:10px 0;cursor:pointer}
+.issue.done{border-color:#bbf7d0;background:#f0fdf4;opacity:.75}
+.issue .tag{background:#dc2626;color:#fff;font-size:12px;padding:2px 8px;border-radius:4px}
+.issue.done .tag{background:#16a34a}
+.issue button{float:right;background:#2563eb;color:#fff;border:0;padding:5px 14px;border-radius:6px;cursor:pointer}
+.issue.done button{background:#9ca3af}
+.doc{white-space:pre-wrap;line-height:1.9;font-size:15px}
+.doc mark{background:#fde68a;padding:1px 3px;border-radius:3px}
+.doc .fixed{background:#bbf7d0;padding:1px 3px;border-radius:3px}
+h3{margin:4px 0 10px}
+</style></head><body>
+<header><div><h1>招标文件核对 Agent</h1><p>左侧逐条确认修改，右侧文档实时更新 · 原文件不覆盖，修改版单独导出</p></div>
+<div><div class="bar"><i id="prog"></i></div><p id="progtext">已处理 0 / 5</p></div></header>
+<main>
+<div class="card"><h3>问题清单（点击定位，确认后一键修改）</h3><div id="issues"></div>
+<button onclick="recheck()" style="background:#111827;color:#fff;border:0;padding:10px 24px;border-radius:8px;cursor:pointer">修改完成，重新核对</button>
+<p id="recheck" style="color:#16a34a"></p></div>
+<div class="card"><h3>1.办公设备采购-主任办公会材料.docx</h3><div class="doc" id="doc"></div></div>
+</main>
+<script>
+let docText=`<mark id="t0">关于关于</mark>办公设备采购项目比选结果的请示
+项目名称：办公设备采购项目
+项目预算：200,000.00元，采用邀请比选方式。
+北京华信科技有限公司报价198,500.00元，得分88.50分，排名第1；
+北京恒达商贸有限公司报价<mark id="t1">199,200.00</mark>元，得分82.30分，排名第2；
+北京明州电子有限公司报价<mark id="t2">199，800.00</mark>元，得分79.60分，排名第3。
+拟中选单位：北京华信科技有限公司。`;
+const ISSUES=[
+["文字错误","标题重复词「关于关于」→「关于」","t0","关于"],
+["金额不一致","恒达报价 199,200.00 与打分表 199,200.50 不一致，以打分表为准修改","t1","199,200.50"],
+["格式错误","金额全角逗号「199，800.00」→ 半角","t2","199,800.00"],
+["模板残留","中选通知书收件人「xx」→ 北京华信科技有限公司",null,null],
+["中选金额错误","中选通知书金额 86,100.00 → 198,500.00 元",null,null]];
+let done=new Set();
+function render(){
+ document.getElementById('doc').innerHTML=docText;
+ document.getElementById('issues').innerHTML=ISSUES.map((i,x)=>
+  `<div class="issue ${done.has(x)?'done':''}"><span class="tag">${done.has(x)?'已完成':i[0]}</span>
+   <button onclick="apply(${x})" ${done.has(x)?'disabled':''}>${done.has(x)?'已修改':'确认修改'}</button>
+   <div style="margin-top:8px">${i[1]}</div></div>`).join('');
+ document.getElementById('prog').style.width=(done.size/ISSUES.length*100)+'%';
+ document.getElementById('progtext').textContent=`已处理 ${done.size} / ${ISSUES.length}`;
+}
+function apply(x){
+ const i=ISSUES[x];
+ if(i[2]){const el=document.getElementById(i[2]);
+   docText=docText.replace(new RegExp(`<mark id="${i[2]}">.*?</mark>`),`<span class="fixed">${i[3]}</span>`);}
+ done.add(x);render();
+}
+function recheck(){
+ document.getElementById('recheck').textContent = done.size===ISSUES.length
+  ? '✅ 重新核对完成：5 条问题全部修复，未发现新问题，可导出修改版文件包。'
+  : `⚠️ 重新核对：仍有 ${ISSUES.length-done.size} 条未处理，请继续确认。`;
+}
+render();
+</script></body></html>
