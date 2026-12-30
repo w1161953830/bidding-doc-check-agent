@@ -1,6 +1,6 @@
 # 阶段 0 回归指南
 
-仓库根目录运行以下命令。当前验证环境为 Python 3.14.4，依赖版本见 [requirements.txt](../requirements.txt)。
+仓库根目录运行以下命令。当前验证环境为 Python 3.14.4，依赖版本见 [requirements.txt](../legacy/flask-v1.1/requirements.txt)。
 
 ```sh
 .venv/bin/python run_tests.py
@@ -9,7 +9,7 @@
 测试直接读取两套 ZIP，通过 Flask 测试客户端运行，无需启动服务或提供密钥。工作目录随测试清理。首次基线包含 11 个测试方法。只看正常对照和两包全流程时可运行下列命令。
 
 ```sh
-.venv/bin/python -m unittest discover -s tests -v -k Controls -k Packages
+(cd legacy/flask-v1.1 && ../../.venv/bin/python -m unittest discover -s tests -v -k Controls -k Packages)
 ```
 
 ## 如何解读

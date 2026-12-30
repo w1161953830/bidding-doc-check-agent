@@ -2,6 +2,19 @@
 
 > 整套采购文件自动交叉核对，并逐条确认修改——辅助经办人发现差异、修订副本并复核导出件。
 
+## 项目导航
+
+当前可运行版本为 [Flask v1.1 原型](legacy/flask-v1.1/README.md)。阶段 0.7 已将原型、共用评测材料和文档分开。Vue 与 FastAPI 工程将在阶段 0.8 初始化。
+
+| 目录 | 内容 |
+|---|---|
+| [legacy/flask-v1.1](legacy/flask-v1.1/) | 应用、依赖、原型专用测试和历史页面 |
+| [evaluation](evaluation/) | 两套虚构 ZIP、第一套的展开文件、生成器、逐条预期表 |
+| [docs/architecture](docs/architecture/) | [架构设计与技术选型](docs/architecture/阶段0.6-架构设计与技术选型.md) |
+| [docs/development](docs/development/) | [开发计划](docs/development/后续开发计划.md) 和 [交接清单](docs/development/HANDOVER.md) |
+| [docs/product](docs/product/) | [规则清单与访谈提纲](docs/product/规则清单与访谈提纲.md) |
+| [docs/reports](docs/reports/) | [项目分析](docs/reports/项目分析报告-v1.1.md) 和早期核对报告 |
+
 ## 解决什么问题
 
 招标代理和政企采购部门在发出整套采购文件（主任办公会材料、中选通知书、打分表、采购计划申请单等）之前，需要逐份核对项目名称、预算、报价、分数、排名、拟中选单位是否跨文件一致。人工核对慢且易漏，金额差 0.5 元、模板残留旧金额、排名与分数不符等问题一旦发出，轻则返工，重则引发质疑投诉。
@@ -26,7 +39,7 @@
 
 两份通知书修改小写后均出现新的大小写冲突。第二套的两处超预算指向同一笔报价。21 条首轮提示是版本回归基线，无法据此推断真实检出率或误报率。测试使用模拟模型故障，未验证在线服务效果或费用。
 
-参阅 [评测说明](tests/README.md)、[逐条预期表](tests/baseline.tsv) 和 [开发计划](后续开发计划.md)。
+参阅 [评测说明](evaluation/README.md)、[逐条预期表](evaluation/baseline.tsv) 和 [开发计划](docs/development/后续开发计划.md)。
 
 ## 架构
 
@@ -41,12 +54,14 @@
 
 ## 运行
 
+从仓库根目录执行。以下启动命令临时禁用外部模型，即使根目录 .env 已配置密钥也只运行本地规则。
+
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r legacy/flask-v1.1/requirements.txt
 .venv/bin/python run_tests.py
-.venv/bin/python app.py
-# 浏览器打开 http://127.0.0.1:8765，把 样例文件包.zip 拖进页面
+LLM_API_KEY="" .venv/bin/python legacy/flask-v1.1/app.py
+# 浏览器打开 http://127.0.0.1:8765，把 evaluation/样例文件包.zip 拖进页面
 ```
 
 ## 阶段 0.5 · 持续集成
@@ -57,7 +72,7 @@ python3 -m venv .venv
 
 新克隆需先按上文安装依赖，在确认仓库可信且没有其他钩子配置需要保留后，运行 `git config --local core.hooksPath .githooks`。该配置只作用于当前仓库。可用 `git config --get core.hooksPath` 核对。若原先未配置，可用 `git config --local --unset core.hooksPath` 恢复默认设置。
 
-首次推送时请确保提交中包含 run_tests.py、tests/、requirements.txt、.githooks/pre-push（可执行）、.github/workflows/ci.yml 及对应版本的业务代码和样例。排查失败时先看本地输出或 GitHub 的 Offline regression 日志，再核对是否遗漏提交文件。
+推送前的测试入口仍是根目录 run_tests.py，原型依赖清单位于 legacy/flask-v1.1/requirements.txt。排查失败时先看本地输出或 GitHub 的 Offline regression 日志，再核对是否遗漏提交文件。
 
 ## 路线图
 

@@ -16,8 +16,8 @@ with patch.dict(os.environ, LLM_API_KEY=""):
     import app
     import llm_extract
 
-ROOT = Path(__file__).resolve().parents[1]
-with Path(__file__).with_name("baseline.tsv").open(encoding="utf-8") as stream:
+EVALUATION = Path(__file__).resolve().parents[3] / "evaluation"
+with (EVALUATION / "baseline.tsv").open(encoding="utf-8") as stream:
     CASES = list(csv.DictReader(stream, delimiter="\t"))
 
 
@@ -94,7 +94,7 @@ class Packages(OfflineCase):
 
     def run_package(self, package, filename, project, count, actions, capital):
         rows = [r for r in CASES if r["包"] == package]
-        source = (ROOT / filename).read_bytes()
+        source = (EVALUATION / filename).read_bytes()
         session = self.upload(BytesIO(source), filename)
         self.assertEqual(session["missing"], [])
         types = ["主任办公会材料", "中选通知书", "打分汇总表", "采购计划申请单", "评审书面报告"]

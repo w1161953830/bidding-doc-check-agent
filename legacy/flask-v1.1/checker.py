@@ -236,7 +236,8 @@ def check(docs):
 
 if __name__ == "__main__":
     import sys
-    folder = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "sample")
+    from pathlib import Path
+    folder = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[2] / "evaluation" / "sample"
     docs = load_folder(folder)
     issues = check(docs)
     print(f"# 核对报告\n\n共核对 {len(docs)} 份文件，发现 {len(issues)} 个问题。\n")

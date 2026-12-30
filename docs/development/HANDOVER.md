@@ -5,15 +5,17 @@
 仓库：https://github.com/w1161953830/bidding-doc-check-agent
 
 ## 运行
+从仓库根目录运行，示例命令临时禁用模型。
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r legacy/flask-v1.1/requirements.txt
 .venv/bin/python run_tests.py
-.venv/bin/python app.py   # http://127.0.0.1:8765
+LLM_API_KEY="" .venv/bin/python legacy/flask-v1.1/app.py   # http://127.0.0.1:8765
 ```
 无 Key 时仅运行本地规则。可选配置参考 .env.example，请勿覆盖已有 .env。配置密钥后页面会自动请求模型，每份文件最多发送前 6,000 个抽取字符至配置的接口。测试禁用真实模型调用。
 
 ## 文件地图
+原型文件位于 legacy/flask-v1.1/。样例、生成器及预期表位于 evaluation/。
 | 文件 | 职责 |
 |---|---|
 | checker.py | 抽取层+规则层：解析 docx/xlsx、12 条规则、大写金额转换 |
@@ -34,7 +36,7 @@ python3 -m venv .venv
 
 ## 阶段 0 评测基线
 
-运行上方 unittest 命令。两套样例分别有 13 和 8 条提示，其中 10 和 6 条可操作。首轮修改后各新增 1 条大小写冲突。详见 [逐条预期表](tests/baseline.tsv) 和 [已知风险](tests/README.md)。测试通过仅表示行为可复现。
+运行上方 run_tests.py 命令。两套样例分别有 13 和 8 条提示，其中 10 和 6 条可操作。首轮修改后各新增 1 条大小写冲突。详见 [逐条预期表](../../evaluation/baseline.tsv) 和 [已知风险](../../evaluation/README.md)。测试通过仅表示行为可复现。
 
 ## 已知限制
 - 规则写死在 checker.py check() 中，未配置化

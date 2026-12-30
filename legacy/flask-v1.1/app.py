@@ -1,13 +1,14 @@
 """招标文件核对 Agent —— 本地 Web 版
-运行：.venv/bin/python app.py  然后浏览器打开 http://127.0.0.1:8765
+运行：.venv/bin/python legacy/flask-v1.1/app.py  然后浏览器打开 http://127.0.0.1:8765
 支持：多文件上传 / zip 整包上传，自动分类，规则核对，问题清单。
 文件只在本机处理，不出内网。
 """
 import os, io, zipfile, tempfile, shutil
+from pathlib import Path
 from flask import Flask, request, jsonify, send_from_directory
 from checker import load_folder, check
 # 读取本地 .env（密钥不进 Git，只放后端）
-_env = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+_env = Path(__file__).resolve().parents[2] / ".env"
 if os.path.exists(_env):
     for _line in open(_env):
         if "=" in _line and not _line.strip().startswith("#"):
