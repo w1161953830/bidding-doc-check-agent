@@ -106,6 +106,12 @@ def build_fixes(folder):
         elif kind == "项目名不一致" and majority:
             m = re.search(r"项目名写为「([^」]+)」", desc)
             if m: fix.update(fixable=True, level="confirm", old=m.group(1), new=majority)
+        elif kind == "大写金额不一致":
+            m = re.search(r"大写金额「([^」]+)」为 [0-9,.]+ 元，与小写 ([0-9,.]+) 元", desc)
+            if m:
+                from checker import number_to_cn
+                fix.update(fixable=True, level="confirm", old=m.group(1),
+                           new=number_to_cn(float(m.group(2).replace(",",""))))
         elif kind == "采购方式不一致":
             wrong = "比价人" if "比价人" in desc else "比选人"
             right = "比选人" if wrong == "比价人" else "比价人"

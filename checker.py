@@ -6,6 +6,48 @@ import re, os, glob
 from docx import Document
 from openpyxl import load_workbook
 
+
+CN_NUM = {"零":0,"壹":1,"贰":2,"叁":3,"肆":4,"伍":5,"陆":6,"柒":7,"捌":8,"玖":9}
+CN_UNIT = {"拾":10,"佰":100,"仟":1000,"万":10000,"亿":100000000}
+def cn_to_number(text):
+    """中文大写金额转数字，如 捌万陆仟壹佰元整 -> 86100"""
+    text = text.replace("元整","").replace("元","").replace("整","")
+    if "角" in text or "分" in text:
+        int_part, _, frac = text.partition("元")
+    total, section, num = 0, 0, 0
+    for ch in text:
+        if ch in CN_NUM:
+            num = CN_NUM[ch]
+        elif ch in ("拾","佰","仟"):
+            section += (num or 1) * CN_UNIT[ch]; num = 0
+        elif ch in ("万","亿"):
+            section = (section + num) * CN_UNIT[ch]; total += section; section = 0; num = 0
+    return total + section + num
+
+def number_to_cn(amount):
+    """数字转中文大写金额（整数部分），如 94500 -> 玖万肆仟伍佰元整"""
+    digits = "零壹贰叁肆伍陆柒捌玖"
+    units = ["", "拾", "佰", "仟"]
+    n = int(round(amount))
+    if n == 0:
+        return "零元整"
+    parts = []
+    for group_idx, group_unit in enumerate(["", "万", "亿"]):
+        group = (n // (10000 ** group_idx)) % 10000
+        if not group:
+            continue
+        s, zero = "", False
+        for i in range(3, -1, -1):
+            d = (group // (10 ** i)) % 10
+            if d == 0:
+                zero = True
+            else:
+                if zero and s:
+                    s += "零"
+                s += digits[d] + units[i]; zero = False
+        parts.append(s + group_unit)
+    return "".join(reversed(parts)) + "元整"
+
 MONEY = re.compile(r"([0-9][0-9,，]*\.[0-9]{2})\s*元")
 
 def read_docx(path):
@@ -165,7 +207,32 @@ def check(docs):
                 if int(rank) != expect:
                     issues.append((n, "排名逻辑错误",
                         f"{name} 平均分 {avg:.2f} 应排第{expect}，表中排名为第{int(rank)}"))
+# 规则11 大写金额与小写一致性
+    for n, text in full.items():
+        for m in re.finditer(r"（大写）([零壹贰叁肆伍陆柒捌玖拾佰仟万亿]+元整?)", text):
+            cn_val = cn_to_number(m.group(1))
+            tail = text[m.end():m.end()+40]
+            sm = re.search(r"([0-9][0-9,，]*\.[0-9]{2})", tail)
+            if sm:
+                small = float(sm.group(1).replace(",","").replace("，",""))
+                if abs(cn_val - small) > 0.01:
+                    issues.append((n, "大写金额不一致",
+                        f"大写金额「{m.group(1)}」为 {cn_val:,.2f} 元，与小写 {small:,.2f} 元不一致"))
+
+    # 规则12 日期逻辑：邀请 ≤ 评审 ≤ 通知
+    date_events = []
+    for n, text in full.items():
+        for label in ("邀请日期","评审日期","通知日期","会议日期","开标日期"):
+            for m in re.finditer(label + r"[:：]?\s*(\d{4})年(\d{1,2})月(\d{1,2})日", text):
+                date_events.append((label, n, tuple(int(x) for x in m.groups())))
+    order = {"邀请日期":0, "开标日期":1, "评审日期":2, "会议日期":2, "通知日期":3}
+    for (l1,n1,d1) in date_events:
+        for (l2,n2,d2) in date_events:
+            if order[l1] < order[l2] and d1 > d2:
+                issues.append((n2, "日期逻辑错误",
+                    f"{l2} {d2[0]}-{d2[1]:02d}-{d2[2]:02d} 早于{l1} {d1[0]}-{d1[1]:02d}-{d1[2]:02d}，时间顺序不合理"))
     return issues
+
 
 if __name__ == "__main__":
     import sys

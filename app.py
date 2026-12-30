@@ -103,7 +103,10 @@ def api_session():
     work = tmp + "_fixed"; shutil.copytree(tmp, work)
     SESSIONS[sid] = {"orig": tmp, "work": work, "log": []}
     docs = load_folder(work)
-    return jsonify({"session": sid, "fixes": build_fixes(work),
+    cats = {classify(n) for n in docs}
+    expected = ["主任办公会材料", "中选通知书", "打分/评审表", "采购计划申请单"]
+    missing = [c for c in expected if c not in cats]
+    return jsonify({"session": sid, "fixes": build_fixes(work), "missing": missing,
                     "files": [{"name": n, "category": classify(n)} for n in docs],
                     "docs": {n: "\n".join(ls) for n, ls in docs.items()}})
 
@@ -117,11 +120,31 @@ def llm_check(sid):
 @app.route("/api/fix", methods=["POST"])
 def api_fix():
     d = request.get_json(); s = SESSIONS[d["session"]]
-    fix = d["fix"]; n = apply_fix(s["work"], fix)
+    fix = d["fix"]
+    # 修改前快照，供撤销
+    src = os.path.join(s["work"], fix["file"])
+    if os.path.exists(src):
+        snap = src + f".snap{len(s.setdefault('history', []))}"
+        shutil.copy(src, snap)
+        s["history"].append((fix["file"], snap))
+    n = apply_fix(s["work"], fix)
     s["log"].append({**fix, "applied": n,
                      "time": datetime.datetime.now().isoformat(timespec="seconds")})
     docs = load_folder(s["work"])
     return jsonify({"applied": n, "doc": "\n".join(docs.get(fix["file"], []))})
+
+@app.route("/api/undo", methods=["POST"])
+def api_undo():
+    s = SESSIONS[request.get_json()["session"]]
+    if not s.get("history"):
+        return jsonify({"undone": None, "fixes": build_fixes(s["work"])})
+    fname, snap = s["history"].pop()
+    shutil.copy(snap, os.path.join(s["work"], fname)); os.remove(snap)
+    if s["log"]:
+        s["log"].pop()
+    docs = load_folder(s["work"])
+    return jsonify({"undone": fname, "fixes": build_fixes(s["work"]),
+                    "docs": {n: "\n".join(ls) for n, ls in docs.items()}})
 
 @app.route("/api/recheck", methods=["POST"])
 def api_recheck():
@@ -138,7 +161,8 @@ def api_export(sid):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for n in os.listdir(s["work"]):
-            z.write(os.path.join(s["work"], n), n)
+            if ".snap" not in n:
+                z.write(os.path.join(s["work"], n), n)
     buf.seek(0)
     return send_file(buf, as_attachment=True, download_name="修改版文件包.zip")
 

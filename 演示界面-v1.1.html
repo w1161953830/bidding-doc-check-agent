@@ -27,7 +27,7 @@ button{background:#2563eb;color:#fff;border:0;padding:9px 22px;border-radius:8px
 <button onclick="document.getElementById('picker').click()">选择文件</button> <span id="status"></span><div id="llmissues" style="margin-top:8px;color:#b45309;font-size:14px"></div></div></div>
 <div class="grid" id="work" style="display:none">
 <div class="card"><h3>问题清单</h3><div id="issues"></div>
-<button onclick="recheck()" style="background:#111827">重新核对</button>
+<button onclick="recheck()" style="background:#111827">重新核对</button> <button onclick="undo()" style="background:#6b7280">撤销上一步修改</button>
 <button onclick="location.href='/api/export/'+sid">导出修改版文件包</button>
 <p id="recheckmsg"></p></div>
 <div class="card"><h3 id="doctitle">文档预览</h3><div class="doc" id="doc">点击左侧问题查看对应文档</div></div>
@@ -44,7 +44,7 @@ async function upload(files){
  const d=await (await fetch('/api/session',{method:'POST',body:fd})).json();
  sid=d.session;fixes=d.fixes;docs=d.docs;done=new Set();
  const st=document.getElementById('status');
-  st.textContent=`已识别 ${d.files.length} 份文件，发现 ${fixes.length} 个问题；LLM 交叉验证中…`;
+  st.textContent=`已识别 ${d.files.length} 份文件，发现 ${fixes.length} 个问题${d.missing&&d.missing.length?'；⚠ 疑似缺少：'+d.missing.join('、'):''}；LLM 交叉验证中…`;
   fetch('/api/llm/'+sid).then(r=>r.json()).then(l=>{
     st.textContent=`已识别 ${d.files.length} 份文件，发现 ${fixes.length} 个问题；${l.msg}${l.issues.length?'；LLM交叉验证发现 '+l.issues.length+' 处不一致（见下方）':''}`;
     document.getElementById('llmissues').innerHTML=l.issues.map(i=>'⚠ '+i.desc).join('<br>');
@@ -81,5 +81,12 @@ async function recheck(){
   body:JSON.stringify({session:sid})})).json();
  document.getElementById('recheckmsg').textContent=
   `重新核对：剩余 ${d.fixes.length} 个问题（其中需人工处理 ${d.fixes.filter(f=>!f.fixable).length} 个）`;
+}
+async function undo(){
+ const d=await (await fetch('/api/undo',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({session:sid})})).json();
+ if(d.undone){fixes=d.fixes;docs=d.docs;done=new Set();render();
+  document.getElementById('status').textContent='已撤销对 '+d.undone+' 的上一步修改，剩余 '+fixes.length+' 个问题';}
+ else document.getElementById('status').textContent='没有可撤销的修改';
 }
 </script></body></html>
