@@ -1,17 +1,44 @@
 {
-  "python.terminal.useEnvFile": true,
-  "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/bin/python",
+  "python.terminal.useEnvFile": false,
+  "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv",
   "terminal.integrated.profiles.osx": {
-    "采购核对 zsh": { "path": "/bin/zsh", "args": [] }
+    "采购核对 zsh": {
+      "path": "/bin/zsh",
+      "args": []
+    }
   },
   "terminal.integrated.defaultProfile.osx": "采购核对 zsh",
   "terminal.integrated.env.osx": {
-    "PATH": "${workspaceFolder}/.tools/node/bin:${workspaceFolder}/.tools/pnpm/node_modules/.bin:${env:HOME}/.local/bin:${env:PATH}"
+    "PATH": "${workspaceFolder}/.tools/node/bin:${workspaceFolder}/.tools/pnpm/node_modules/.bin:${workspaceFolder}/backend/.venv/bin:${env:HOME}/.local/bin:/Applications/Visual Studio Code.app/Contents/Resources/app/bin:${env:PATH}"
   },
   "files.exclude": {
     "**/__pycache__": true,
     "**/.tools": true,
     "**/node_modules": true,
     "**/dist": true
-  }
+  },
+  "python.terminal.activateEnvironment": false,
+  "python-envs.terminal.autoActivationType": "off",
+  "eslint.workingDirectories": [
+    "./frontend"
+  ],
+  "eslint.validate": [
+    "typescript",
+    "vue",
+    "javascript"
+  ],
+  "[vue]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[typescript]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff"
+  },
+  "ruff.importStrategy": "fromEnvironment",
+  "python-envs.workspaceSearchPaths": [
+    "./backend/.venv",
+    "./.venv"
+  ]
 }

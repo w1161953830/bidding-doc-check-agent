@@ -1,0 +1,7 @@
+{
+  "recommendations": [
+    "Vue.volar", "ms-python.python", "ms-python.debugpy", "ms-python.vscode-pylance",
+    "dbaeumer.vscode-eslint", "esbenp.prettier-vscode", "charliermarsh.ruff",
+    "ms-playwright.playwright", "github.vscode-github-actions", "redhat.vscode-yaml"
+  ]
+}

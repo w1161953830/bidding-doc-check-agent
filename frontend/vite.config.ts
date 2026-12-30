@@ -9,5 +9,9 @@ export default defineConfig({
     strictPort: true,
     proxy: { '/api': 'http://127.0.0.1:8766' },
   },
-  test: { environment: 'jsdom', include: ['tests/*.test.ts'] },
+  test: {
+    coverage: { include: ['src/**/*.ts', 'src/**/*.vue'], exclude: ['src/**/*.d.ts'] },
+    environment: 'jsdom',
+    include: ['tests/*.test.ts'],
+  },
 })

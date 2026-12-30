@@ -48,7 +48,7 @@ jobs:
       - run: |
           .venv/bin/ruff check .
           .venv/bin/ruff format --check .
-          .venv/bin/python -m pytest -q
+          .venv/bin/python -m pytest -q --cov=app --cov-report=term-missing
           .venv/bin/python export_schema.py
           git diff --exit-code -- openapi.json
 
@@ -72,7 +72,7 @@ jobs:
           pnpm api
           git diff --exit-code -- src/api/schema.d.ts
           pnpm check
-          pnpm test
+          pnpm coverage
           pnpm build
 
   browser:

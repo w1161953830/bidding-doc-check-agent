@@ -1,0 +1,45 @@
+{
+  "version": "2.0.0",
+  "options": { "cwd": "${workspaceFolder}" },
+  "tasks": [
+    {
+      "label": "环境检查",
+      "type": "shell",
+      "command": "sh scripts/doctor.sh > .tools/vscode-check.log 2>&1 && cat .tools/vscode-check.log || { cat .tools/vscode-check.log; exit 1; }",
+      "problemMatcher": []
+    },
+    {
+      "label": "启动 FastAPI",
+      "type": "process",
+      "command": "${workspaceFolder}/backend/.venv/bin/python",
+      "args": ["-m", "uvicorn", "app.main:app", "--app-dir", "backend", "--host", "127.0.0.1", "--port", "8766"],
+      "problemMatcher": []
+    },
+    {
+      "label": "启动 Vue",
+      "type": "shell",
+      "command": ". ./scripts/env.sh && pnpm --dir frontend dev",
+      "problemMatcher": []
+    },
+    {
+      "label": "启动开发环境",
+      "dependsOn": ["启动 FastAPI", "启动 Vue"],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    },
+    {
+      "label": "构建 Vue",
+      "type": "shell",
+      "command": ". ./scripts/env.sh && pnpm --dir frontend build",
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "全部测试",
+      "type": "shell",
+      "command": "sh scripts/verify.sh",
+      "group": {"kind": "test", "isDefault": true},
+      "problemMatcher": []
+    }
+  ]
+}
