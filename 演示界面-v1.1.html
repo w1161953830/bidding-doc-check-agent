@@ -24,7 +24,7 @@ button{background:#2563eb;color:#fff;border:0;padding:9px 22px;border-radius:8px
 <main>
 <div class="card"><div class="drop" id="drop">将整套文件或压缩包拖到这里（Word / Excel / zip）<br><br>
 <input type="file" id="picker" multiple accept=".docx,.xlsx,.zip" hidden>
-<button onclick="document.getElementById('picker').click()">选择文件</button> <span id="status"></span></div></div>
+<button onclick="document.getElementById('picker').click()">选择文件</button> <span id="status"></span><div id="llmissues" style="margin-top:8px;color:#b45309;font-size:14px"></div></div></div>
 <div class="grid" id="work" style="display:none">
 <div class="card"><h3>问题清单</h3><div id="issues"></div>
 <button onclick="recheck()" style="background:#111827">重新核对</button>
@@ -43,7 +43,12 @@ async function upload(files){
  const fd=new FormData();[...files].forEach(f=>fd.append('files',f));
  const d=await (await fetch('/api/session',{method:'POST',body:fd})).json();
  sid=d.session;fixes=d.fixes;docs=d.docs;done=new Set();
- document.getElementById('status').textContent=`已识别 ${d.files.length} 份文件，发现 ${fixes.length} 个问题`;
+ const st=document.getElementById('status');
+  st.textContent=`已识别 ${d.files.length} 份文件，发现 ${fixes.length} 个问题；LLM 交叉验证中…`;
+  fetch('/api/llm/'+sid).then(r=>r.json()).then(l=>{
+    st.textContent=`已识别 ${d.files.length} 份文件，发现 ${fixes.length} 个问题；${l.msg}${l.issues.length?'；LLM交叉验证发现 '+l.issues.length+' 处不一致（见下方）':''}`;
+    document.getElementById('llmissues').innerHTML=l.issues.map(i=>'⚠ '+i.desc).join('<br>');
+  }).catch(()=>{st.textContent=`已识别 ${d.files.length} 份文件，发现 ${fixes.length} 个问题；LLM 验证未完成`;});
  document.getElementById('work').style.display='grid';render();
 }
 function render(){

@@ -57,7 +57,7 @@ def check(docs):
     # 规则4 项目名一致性：以出现最多的项目名为基准
     names = []
     for n, text in full.items():
-        for m in re.finditer(r"项目名称[:：| ]+([^\n|]+)", text):
+        for m in re.finditer(r"项目名称[:：| ]+([^\n|，。；;]+)", text):
             names.append((n, m.group(1).strip()))
     if names:
         from collections import Counter
@@ -70,7 +70,7 @@ def check(docs):
     quotes = {}  # 单位简称 -> {文件: 金额}
     for n, ls in docs.items():
         for line in ls:
-            for cm in re.finditer(r"北京([\u4e00-\u9fa5]{2,4})(?:科技|商贸|电子)", line):
+            for cm in re.finditer(r"北京([\u4e00-\u9fa5]{2,8}?)(?:有限公司|有限责任公司|中心|事务所|研究院)", line):
                 # 公司名之后第一个金额（Excel 中无「元」、整数金额无小数点；跳过分数/排名等小数字）
                 for m in re.finditer(r"([0-9][0-9,，]*(?:\.[0-9]{1,2})?)", line[cm.end():]):
                     val = float(m.group(1).replace(",", "").replace("，", ""))
@@ -86,11 +86,13 @@ def check(docs):
     # 规则6 中选金额核对：通知书金额应等于拟中选单位报价
     winner_quote = None
     for n, text in full.items():
-        m = re.search(r"拟中选单位[:：]\s*([^\n。]+)", text)
+        m = re.search(r"拟中选(?:单位)?[:：]?\s*([^\n。]*)", text)
         if m:
             for comp in quotes:
                 if comp in m.group(1):
                     winner_quote = min(set().union(*quotes[comp].values()))
+    if winner_quote is None and quotes:
+        winner_quote = min(min(set().union(*pf.values())) for pf in quotes.values())
     for n, text in full.items():
         if "中选通知书" in n or "中选金额" in text:
             for m in MONEY.finditer(text):
@@ -131,6 +133,8 @@ def check(docs):
 
     # 规则10 表格加总与排名逻辑（评审报告类表格）
     for n, ls in docs.items():
+        if not any("总分" in line for line in ls):
+            continue  # 只有含总分列的评审表才做加总/排名校验，避免把报价列误判
         rows = []
         for line in ls:
             cells = [c.strip() for c in line.split("|")]
@@ -138,19 +142,29 @@ def check(docs):
             for c in cells[1:]:
                 try: nums.append(float(c))
                 except ValueError: pass
-            if len(nums) >= 6 and "北京" in cells[0]:
+            if len(nums) >= 3 and "北京" in cells[0]:
                 rows.append((cells[0], nums))
         for name, nums in rows:
-            judges, total = nums[:3], nums[3]
-            if abs(sum(judges) - total) > 0.01:
-                issues.append((n, "总分加总错误",
-                    f"{name} 三位评委分数合计 {sum(judges):.2f}，表中总分写为 {total:.2f}"))
+            if len(nums) >= 6:
+                judges, total = nums[:3], nums[3]
+                if abs(sum(judges) - total) > 0.01:
+                    issues.append((n, "总分加总错误",
+                        f"{name} 三位评委分数合计 {sum(judges):.2f}，表中总分写为 {total:.2f}"))
+            elif len(nums) >= 3:
+                total, avg = nums[0], nums[1]
+                if avg > 0:
+                    ratio = total / avg
+                    if abs(ratio - round(ratio)) > 0.01 or not (2 <= round(ratio) <= 15):
+                        issues.append((n, "总分加总错误",
+                            f"{name} 总分 {total:.2f} 与平均分 {avg:.2f} 不成整数倍（评委人数应为整数），疑似加总错误"))
         if len(rows) >= 2:
-            by_score = sorted(rows, key=lambda r: -r[1][4])
+            by_score = sorted(rows, key=lambda r: -(r[1][4] if len(r[1]) >= 6 else r[1][1]))
             for expect, (name, nums) in enumerate(by_score, 1):
-                if int(nums[5]) != expect:
+                rank = nums[5] if len(nums) >= 6 else nums[2]
+                avg = nums[4] if len(nums) >= 6 else nums[1]
+                if int(rank) != expect:
                     issues.append((n, "排名逻辑错误",
-                        f"{name} 平均分 {nums[4]:.2f} 应排第{expect}，表中排名为第{int(nums[5])}"))
+                        f"{name} 平均分 {avg:.2f} 应排第{expect}，表中排名为第{int(rank)}"))
     return issues
 
 if __name__ == "__main__":

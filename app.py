@@ -6,6 +6,14 @@
 import os, io, zipfile, tempfile, shutil
 from flask import Flask, request, jsonify, send_from_directory
 from checker import load_folder, check
+# 读取本地 .env（密钥不进 Git，只放后端）
+_env = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+if os.path.exists(_env):
+    for _line in open(_env):
+        if "=" in _line and not _line.strip().startswith("#"):
+            _k, _v = _line.strip().split("=", 1)
+            os.environ.setdefault(_k.strip(), _v.strip())
+from llm_extract import cross_check, llm_configured
 
 app = Flask(__name__)
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -98,6 +106,13 @@ def api_session():
     return jsonify({"session": sid, "fixes": build_fixes(work),
                     "files": [{"name": n, "category": classify(n)} for n in docs],
                     "docs": {n: "\n".join(ls) for n, ls in docs.items()}})
+
+@app.route("/api/llm/<sid>")
+def llm_check(sid):
+    work = SESSIONS[sid]["work"]
+    issues, msg = cross_check(load_folder(work))
+    return jsonify({"configured": llm_configured(), "msg": msg,
+                    "issues": [{"file": f, "type": k, "desc": d} for f, k, d in issues]})
 
 @app.route("/api/fix", methods=["POST"])
 def api_fix():

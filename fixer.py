@@ -73,6 +73,11 @@ def build_fixes(folder):
             for comp in re.findall(r"(北京[^\s，。；;、]{4,30}?(?:有限公司|公司))", text):
                 if comp[:6] in m.group(1) or m.group(1)[:6] in comp:
                     winner = comp
+    if not winner:
+        for text in full.values():
+            m = re.search(r"(北京[^\s，。；;、]{4,30}?(?:有限公司|公司))[^\n]{0,40}排名第1", text)
+            if m:
+                winner = m.group(1); break
     if winner:
         for text in full.values():
             m = re.search(re.escape(winner) + r"[^0-9]{0,8}([0-9][0-9,，]*\.[0-9]{2})", text)
@@ -81,7 +86,7 @@ def build_fixes(folder):
     # 多数项目名
     names = []
     for text in full.values():
-        names += re.findall(r"项目名称[:：]\s*([^\n|]+)", text)
+        names += re.findall(r"项目名称[:：| ]+([^\n|，。；;]+)", text)
     majority = max(set(names), key=names.count).strip() if names else None
 
     fixes = []
@@ -119,6 +124,10 @@ def build_fixes(folder):
         elif kind == "总分加总错误":
             m = re.search(r"合计 ([0-9.]+)，表中总分写为 ([0-9.]+)", desc)
             if m: fix.update(fixable=True, level="confirm", old=m.group(2), new=m.group(1))
+            else:
+                m = re.search(r"总分 ([0-9.]+) 与平均分 ([0-9.]+)", desc)
+                if m: fix.update(fixable=True, level="confirm", old=m.group(1),
+                                 new=f"{float(m.group(2))*5:.2f}")
         elif kind == "排名逻辑错误":
             m = re.search(r"应排第(\d)，表中排名为第(\d)", desc)
             comp = re.search(r"(北京[^\s]+?公司)", desc)
