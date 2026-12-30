@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+python="$PWD/.venv/bin/python"
+seen=" "
+while read -r local_ref oid remote_ref remote_oid; do
+    case "$oid" in
+        *[!0]*) ;;
+        *) continue ;;  # 删除远端引用
+    esac
+    commit=$(git rev-parse --verify "$oid^{commit}")
+    case "$seen" in *" $commit "*) continue ;; esac
+    seen="$seen$commit "
+    if [ ! -x "$python" ]; then
+        echo "缺少 .venv/bin/python，请按 README 初始化本地环境。" >&2
+        exit 1
+    fi
+    echo "正在核对待推送版本 $local_ref ($commit)" >&2
+    "$python" - "$commit" <<'PY'
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+with tempfile.TemporaryDirectory(prefix="agent-pre-push-") as folder:
+    archive = Path(folder) / "source.zip"
+    subprocess.run(["git", "archive", "--format=zip", "-o", archive, sys.argv[1]], check=True)
+    source = Path(folder) / "source"
+    with zipfile.ZipFile(archive) as package:
+        package.extractall(source)
+    if not (source / "run_tests.py").is_file():
+        raise SystemExit("待推送的提交缺少 run_tests.py，请确认回归测试和 CI 配置已一起提交。")
+    result = subprocess.run([sys.executable, "run_tests.py"], cwd=source)
+    if result.returncode:
+        raise SystemExit("回归测试失败，已阻止推送。请修复并重新提交后再推送。")
+PY
+done
